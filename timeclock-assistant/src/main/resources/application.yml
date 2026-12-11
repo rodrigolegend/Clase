@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: timeclock-assistant
+  main:
+    web-application-type: none
+    keep-alive: true
+  datasource:
+    url: jdbc:sqlite:${TIMECLOCK_DB:data/timeclock.db}
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      # SQLite admite una sola escritura a la vez; un pool de 1 evita bloqueos.
+      maximum-pool-size: 1
+      pool-name: timeclock-sqlite
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+timeclock:
+  timezone: ${TIMECLOCK_TZ:America/Mexico_City}
+  portal-url: ${TIMECLOCK_PORTAL_URL:}
+  tick: ${TIMECLOCK_TICK:PT30S}
+  late-grace: ${TIMECLOCK_LATE_GRACE:PT15M}
+  repeat-after: ${TIMECLOCK_REPEAT_AFTER:PT10M}
+  max-reminders: ${TIMECLOCK_MAX_REMINDERS:2}
+  work-days: ${TIMECLOCK_WORK_DAYS:MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY}
+  holidays: ${TIMECLOCK_HOLIDAYS:}
+  schedule:
+    clock-in: ${TIMECLOCK_CLOCK_IN:09:00}
+    lunch-start: ${TIMECLOCK_LUNCH_START:14:00}
+    lunch-end: ${TIMECLOCK_LUNCH_END:16:00}
+    clock-out: ${TIMECLOCK_CLOCK_OUT:19:00}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:false}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+
+logging:
+  level:
+    root: INFO
+    mx.rodrigo.timeclock: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{20} - %msg%n"

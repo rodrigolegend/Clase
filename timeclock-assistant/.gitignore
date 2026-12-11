@@ -1,0 +1,22 @@
+target/
+*.class
+
+# Configuracion real: contiene el token del bot.
+.env
+
+# Base de datos local y cualquier estado en disco.
+data/
+*.db
+*.db-journal
+*.db-wal
+
+# Sesiones de navegador. Si en el futuro se guarda una sesion corporativa,
+# es una credencial y jamas debe entrar al repositorio.
+browser-profile/
+storage-state.json
+*.session
+
+.idea/
+*.iml
+.vscode/
+.DS_Store
