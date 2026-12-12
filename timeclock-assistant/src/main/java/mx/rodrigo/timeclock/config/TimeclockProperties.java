@@ -5,8 +5,10 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -51,6 +53,19 @@ public class TimeclockProperties {
 
     /** Numero maximo de envios por evento antes de dejar de insistir. */
     private int maxReminders = 2;
+
+    /**
+     * Variacion maxima de minutos sobre la hora configurada, hacia adelante.
+     * Con PT5M, el aviso de las 09:00 llega entre 09:00 y 09:05. El valor es
+     * fijo para cada dia y evento, no cambia entre revisiones.
+     */
+    private Duration jitter = Duration.ofMinutes(5);
+
+    /**
+     * Rangos de fechas sin avisos, para dejar estipuladas las vacaciones por
+     * adelantado. Formato: AAAA-MM-DD..AAAA-MM-DD, separados por coma.
+     */
+    private List<String> vacations = new ArrayList<>();
 
     private final Telegram telegram = new Telegram();
 
@@ -138,6 +153,54 @@ public class TimeclockProperties {
 
     public void setMaxReminders(int maxReminders) {
         this.maxReminders = maxReminders;
+    }
+
+    public Duration getJitter() {
+        return jitter;
+    }
+
+    public void setJitter(Duration jitter) {
+        this.jitter = jitter;
+    }
+
+    public List<String> getVacations() {
+        return vacations;
+    }
+
+    public void setVacations(List<String> vacations) {
+        this.vacations = vacations;
+    }
+
+    /**
+     * Rangos de vacaciones ya interpretados. Un rango mal escrito se ignora
+     * en lugar de impedir el arranque, pero se avisa en el log.
+     */
+    public List<DateRange> vacationRanges() {
+        List<DateRange> ranges = new ArrayList<>();
+        for (String raw : vacations) {
+            String entry = raw == null ? "" : raw.trim();
+            if (entry.isEmpty()) {
+                continue;
+            }
+            String[] parts = entry.split("\\.\\.");
+            try {
+                LocalDate start = LocalDate.parse(parts[0].trim());
+                LocalDate end = parts.length > 1 ? LocalDate.parse(parts[1].trim()) : start;
+                if (!end.isBefore(start)) {
+                    ranges.add(new DateRange(start, end));
+                }
+            } catch (RuntimeException e) {
+                // Se ignora el rango invalido; WorkCalendar lo registra.
+            }
+        }
+        return ranges;
+    }
+
+    /** Rango de fechas inclusivo. */
+    public record DateRange(LocalDate start, LocalDate end) {
+        public boolean covers(LocalDate date) {
+            return !date.isBefore(start) && !date.isAfter(end);
+        }
     }
 
     public Telegram getTelegram() {

@@ -27,3 +27,11 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+
+-- Bitacora de reautenticaciones del portal, para medir cuanto aguanta la
+-- sesion. Solo hora y nota propia: nunca credenciales ni cookies.
+CREATE TABLE IF NOT EXISTS session_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    happened_at TEXT NOT NULL,
+    note        TEXT
+);

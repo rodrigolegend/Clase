@@ -149,6 +149,9 @@ public class TelegramBotRunner {
             case "/vacaciones" -> vacaciones(parts);
             case "/reanudar" -> reanudar(parts);
             case "/suspensiones" -> assistant.pauseList();
+            case "/relogin" -> assistant.recordRelogin(
+                    parts.length > 1 ? String.join(" ", List.of(parts).subList(1, parts.length)) : "");
+            case "/sesion" -> assistant.sessionSummary();
             case "/ayuda", "/start", "/help" -> help();
             default -> "No conozco ese comando. Usa /ayuda.";
         };
@@ -209,6 +212,8 @@ public class TelegramBotRunner {
                 /vacaciones INICIO FIN [motivo] - suspende un rango
                 /reanudar [hoy|AAAA-MM-DD] - reactiva los avisos
                 /suspensiones - lista las suspensiones activas
+                /relogin [nota] - anota que el portal te pidio sesion y MFA
+                /sesion - cuanto aguanta la sesion segun lo registrado
 
                 Este asistente solo avisa. No ficha por ti ni comprueba el
                 portal corporativo: el marcaje lo haces tu en Time Clock.""";

@@ -13,6 +13,7 @@ import mx.rodrigo.timeclock.domain.Reminder;
 import mx.rodrigo.timeclock.notify.ReminderMessages;
 import mx.rodrigo.timeclock.storage.PauseRepository;
 import mx.rodrigo.timeclock.storage.ReminderRepository;
+import mx.rodrigo.timeclock.storage.SessionLogRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,9 @@ public class AssistantService {
     private final PauseRepository pauses;
     private final ReminderMessages messages;
     private final WorkCalendar calendar;
+    private final ReminderSchedule schedule;
+    private final SessionLogRepository sessionLog;
+    private final SessionReport sessionReport;
     private final Clock clock;
 
     public AssistantService(TimeclockProperties properties,
@@ -41,12 +45,17 @@ public class AssistantService {
                             PauseRepository pauses,
                             ReminderMessages messages,
                             WorkCalendar calendar,
+                            ReminderSchedule schedule,
+                            SessionLogRepository sessionLog,
                             Clock clock) {
         this.properties = properties;
         this.reminders = reminders;
         this.pauses = pauses;
         this.messages = messages;
         this.calendar = calendar;
+        this.schedule = schedule;
+        this.sessionLog = sessionLog;
+        this.sessionReport = new SessionReport(properties);
         this.clock = clock;
     }
 
@@ -96,7 +105,7 @@ public class AssistantService {
         }
         List<Reminder> hoy = reminders.findByDate(date);
         for (EventType type : EventType.values()) {
-            LocalTime at = properties.getSchedule().get(type);
+            LocalTime at = schedule.localTime(date, type).orElse(null);
             if (at == null) {
                 continue;
             }
@@ -130,6 +139,29 @@ public class AssistantService {
         return removed == 0
                 ? "No habia ninguna suspension que cubriera el " + date + "."
                 : "Avisos reactivados para el " + date + ".";
+    }
+
+    /**
+     * Anota que el portal volvio a pedir inicio de sesion y MFA. Es la forma
+     * de medir con datos propios cuanto aguanta la sesion.
+     */
+    public String recordRelogin(String note) {
+        Instant now = clock.instant();
+        List<SessionLogRepository.Entry> previas = sessionLog.all();
+        sessionLog.add(now, note);
+        if (previas.isEmpty()) {
+            return "Primera reautenticacion anotada (" + messages.hora(now) + ")."
+                    + " A partir de la siguiente ya puedo medir cuanto aguanto la sesion.";
+        }
+        Instant anterior = previas.getLast().at();
+        String transcurrido = SessionReport.formato(java.time.Duration.between(anterior, now));
+        return "Reautenticacion anotada (" + messages.hora(now) + ")."
+                + " La sesion anterior aguanto " + transcurrido + ".";
+    }
+
+    /** Informe de duracion de sesion a partir de lo registrado. */
+    public String sessionSummary() {
+        return sessionReport.render(sessionLog.all());
     }
 
     public String pauseList() {

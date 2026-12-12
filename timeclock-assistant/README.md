@@ -37,6 +37,17 @@ verdad, con clave única `(fecha local, tipo de evento)`. Consecuencias:
   tras `TIMECLOCK_MAX_REMINDERS` envíos. Las repeticiones solo ocurren en una
   ventana corta, para que un aviso de la entrada no reaparezca por la tarde.
 
+### Variación de minutos
+
+Con `TIMECLOCK_JITTER=PT5M`, el aviso de las 09:00 llega entre 09:00 y 09:05.
+La variación **solo desplaza hacia adelante**: no tiene sentido recordarte la
+entrada antes de tu hora.
+
+Es **determinista** por día y evento, no un sorteo en cada revisión. Tiene que
+serlo: el planificador recalcula la hora prevista cada 30 segundos, y si
+cambiara entre revisiones, el margen de tolerancia y la hora prevista guardada
+dejarían de ser coherentes. Pon `PT0M` para horas exactas.
+
 ### Estados de un aviso
 
 | Estado | Significado |
@@ -55,7 +66,7 @@ Requisitos: Java 21 y Maven.
 brew install openjdk@21 maven
 cd timeclock-assistant
 cp .env.example .env     # rellena los valores
-mvn test                 # 21 pruebas, sin red ni escrituras reales
+mvn test                 # 33 pruebas, sin red ni escrituras reales
 mvn package
 java -jar target/timeclock-assistant-0.1.0.jar
 ```
@@ -99,7 +110,57 @@ sin responder, para que nadie más pueda consultar ni alterar tu jornada.
 | `/vacaciones INICIO FIN [motivo]` | Suspende un rango de fechas |
 | `/reanudar [hoy\|AAAA-MM-DD]` | Reactiva los avisos |
 | `/suspensiones` | Lista las suspensiones activas |
+| `/relogin [nota]` | Anota que el portal te pidió sesión y MFA |
+| `/sesion` | Cuánto aguanta la sesión, según lo registrado |
 | `/ayuda` | Resumen de comandos |
+
+## Medir cuánto aguanta la sesión del portal
+
+La duración de la sesión no la decide este servicio: la decide la política de
+Microsoft Entra ID de tu empresa (frecuencia de inicio de sesión, sesión
+persistente del navegador, acceso condicional). No se puede averiguar desde
+fuera, pero sí **medir**.
+
+Cada vez que el portal te pida iniciar sesión y MFA, manda `/relogin`. El bot
+anota la hora y te dice cuánto aguantó la sesión anterior. Con `/sesion`
+obtienes mediana, mínimo, máximo y cuántos intervalos cubrieron una jornada
+completa:
+
+```
+Duracion de la sesion del portal
+Reautenticaciones registradas: 5
+Intervalos medidos: 4
+Mediana: 1 d 6 h
+Mas corto: 9 h 40 min
+Mas largo: 3 d 2 h
+
+Aguantaron una jornada completa (10 h 0 min): 4 de 4
+
+La sesion suele cubrir la jornada completa: normalmente te bastaria un
+inicio de sesion al dia.
+```
+
+Con tres o cuatro registros ya sabes si merece la pena intentar automatizar el
+portal o si tendrías que reautenticarte varias veces al día. La bitácora guarda
+solo la hora y una nota tuya: nunca credenciales, cookies ni tokens.
+
+## Vacaciones estipuladas por adelantado
+
+Dos formas, según si lo sabes de antemano:
+
+```bash
+# En .env, rangos inclusivos separados por coma
+TIMECLOCK_VACATIONS=2026-12-22..2027-01-02,2027-04-05..2027-04-09
+```
+
+```
+# O sobre la marcha, desde Telegram
+/vacaciones 2026-12-22 2027-01-02 vacaciones de invierno
+/pausa hoy enfermo
+```
+
+Los rangos de `.env` se aplican al arrancar; los de Telegram, al instante. Un
+rango mal escrito en `.env` se ignora sin impedir el arranque.
 
 ## Despliegue en el VPS
 
@@ -125,12 +186,13 @@ Clock en tu navegador, donde ya tienes sesión. Son dos toques.
 mvn test
 ```
 
-21 pruebas con **reloj simulado** (`MutableClock`) y **notificador falso**
+33 pruebas con **reloj simulado** (`MutableClock`) y **notificador falso**
 (`RecordingNotifier`): ninguna toca la red ni escribe en ningún sistema real.
 Cubren los criterios de aceptación: cuatro avisos por día laborable, ninguno en
 fin de semana, festivos ni suspensiones; reinicio sin duplicados; margen de
-tolerancia; repeticiones acotadas; y que confirmar registra la hora real sin
-declarar un marcaje verificado.
+tolerancia; repeticiones acotadas; que la variación de minutos es estable y
+acotada; y que confirmar registra la hora real sin declarar un marcaje
+verificado.
 
 ## Seguridad
 

@@ -23,6 +23,8 @@ timeclock:
   late-grace: ${TIMECLOCK_LATE_GRACE:PT15M}
   repeat-after: ${TIMECLOCK_REPEAT_AFTER:PT10M}
   max-reminders: ${TIMECLOCK_MAX_REMINDERS:2}
+  jitter: ${TIMECLOCK_JITTER:PT5M}
+  vacations: ${TIMECLOCK_VACATIONS:}
   work-days: ${TIMECLOCK_WORK_DAYS:MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY}
   holidays: ${TIMECLOCK_HOLIDAYS:}
   schedule:

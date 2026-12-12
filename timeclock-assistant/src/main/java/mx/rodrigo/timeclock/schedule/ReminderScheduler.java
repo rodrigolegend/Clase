@@ -4,8 +4,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
 
 import mx.rodrigo.timeclock.config.TimeclockProperties;
 import mx.rodrigo.timeclock.domain.EventType;
@@ -33,17 +31,20 @@ public class ReminderScheduler {
     private final TimeclockProperties properties;
     private final ReminderRepository reminders;
     private final WorkCalendar calendar;
+    private final ReminderSchedule schedule;
     private final Notifier notifier;
     private final Clock clock;
 
     public ReminderScheduler(TimeclockProperties properties,
                              ReminderRepository reminders,
                              WorkCalendar calendar,
+                             ReminderSchedule schedule,
                              Notifier notifier,
                              Clock clock) {
         this.properties = properties;
         this.reminders = reminders;
         this.calendar = calendar;
+        this.schedule = schedule;
         this.notifier = notifier;
         this.clock = clock;
     }
@@ -62,8 +63,7 @@ public class ReminderScheduler {
      * un reloj simulado.
      */
     public void runAt(Instant now) {
-        ZoneId zone = properties.zone();
-        LocalDate today = now.atZone(zone).toLocalDate();
+        LocalDate today = now.atZone(properties.zone()).toLocalDate();
 
         String skip = calendar.reasonToSkip(today);
         if (skip != null) {
@@ -72,12 +72,8 @@ public class ReminderScheduler {
         }
 
         for (EventType type : EventType.values()) {
-            LocalTime at = properties.getSchedule().get(type);
-            if (at == null) {
-                continue;
-            }
-            Instant scheduled = today.atTime(at).atZone(zone).toInstant();
-            if (now.isBefore(scheduled)) {
+            Instant scheduled = schedule.scheduledAt(today, type).orElse(null);
+            if (scheduled == null || now.isBefore(scheduled)) {
                 continue;
             }
             reminders.find(today, type).ifPresentOrElse(

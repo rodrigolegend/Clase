@@ -36,6 +36,9 @@ public class WorkCalendar {
         if (properties.getHolidays().contains(date)) {
             return "festivo configurado";
         }
+        if (properties.vacationRanges().stream().anyMatch(r -> r.covers(date))) {
+            return "vacaciones estipuladas";
+        }
         if (pauses.isPaused(date)) {
             return "avisos suspendidos";
         }
